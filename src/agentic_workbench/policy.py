@@ -46,6 +46,8 @@ _FILES = {
     ".netrc",
     "id_rsa",
     "id_ed25519",
+    "id_ecdsa",
+    "id_dsa",
     "credentials",
     "credentials.json",
     "secrets.json",

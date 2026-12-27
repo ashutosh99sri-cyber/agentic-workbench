@@ -13,11 +13,26 @@ from .errors import WorkbenchError
 _PATTERNS = (
     re.compile(r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{16,}"),
     re.compile(r"(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}"),
-    re.compile(r"\bAKIA[A-Z0-9]{16}\b"),
+    re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     re.compile(r"xox[baprs]-[A-Za-z0-9-]{15,}"),
     # A truncated copy: the header and its base64 lines without an END marker.
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\r?\n[A-Za-z0-9+/=]{16,})+"),
-    re.compile(r"https?://[^\s/@:]+:[^\s/@]+@[^\s/]+"),
+    # Addresses that carry a password, for any scheme: https, postgresql, mongodb+srv, redis.
+    re.compile(r"(?i)\b[a-z][a-z0-9+.-]{1,20}://[^\s/@:]*:[^\s/@]+@[^\s/]+"),
+    re.compile(r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}"),
+    re.compile(r"\bwhsec_[A-Za-z0-9+/=]{16,}"),
+    re.compile(r"\bAIza[A-Za-z0-9_-]{35}"),
+    re.compile(r"https://hooks\.slack\.com/services/[A-Za-z0-9/]{20,}"),
+    re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"\bnpm_[A-Za-z0-9]{36}"),
+    re.compile(r"\bpypi-[A-Za-z0-9_-]{50,}"),
+    re.compile(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"),
+    re.compile(r"\bhf_[A-Za-z0-9]{30,}"),
+    re.compile(r"\b[0-9]{8,10}:AA[A-Za-z0-9_-]{33}"),
+    re.compile(r"\bAccountKey=[A-Za-z0-9+/]{40,}={0,2}"),
+    re.compile(
+        r"""(?i)\bauthorization["']?[ \t]*[:=][ \t]*["']?basic[ \t]+[a-z0-9+/]{12,}={0,2}"""
+    ),
     # JSON Web Tokens ("eyJ" is base64 for '{"') and bearer credentials in headers or logs.
     re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
     re.compile(r"\bBearer[ \t]+[A-Za-z0-9._~+/-]{16,}=*"),
@@ -26,7 +41,8 @@ _PATTERNS = (
 _PEM_BEGIN = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
 _PEM_END = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
 _WORDS = (
-    r"api[_-]?key|access[_-]?token|auth[_-]?token|password|secret|token|private[_-]?key"
+    r"api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|passwort|(?<=[_-])pwd"
+    r"|secret|token|private[_-]?key"
     r"|secret[_-]?access[_-]?key|secret[_-]?key(?:[_-]?base)?"
 )
 _CAMEL_WORDS = r"(?:Api|API|Private|Secret|SecretAccess)Key(?:Base)?|Password|Secret|Token"
