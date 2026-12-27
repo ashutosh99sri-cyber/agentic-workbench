@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Recognize more credential formats before context, results, state and logs:
+  passwords in addresses of any scheme (`postgresql`, `mongodb+srv`, `redis`),
+  temporary AWS keys, Stripe, Google, GitLab, npm, PyPI, SendGrid, Hugging Face
+  and Telegram tokens, Slack webhook addresses, Azure storage keys and basic
+  authorization headers. Names ending in `_pwd`, `passwd` and `passwort` count as
+  credential names. Files with such values can no longer be proposed for
+  replacement or included in a runner snapshot.
+- Exclude `id_ecdsa` and `id_dsa` key files from source access.
+
+Pattern recognition stays incomplete; see the [security model](docs/security.md).
+
 ## 0.1.1 — prepared 2026-10-17
 
 Patch candidate; registry publication remains a separate authorized action.
