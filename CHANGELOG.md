@@ -12,6 +12,12 @@
   credential names. Files with such values can no longer be proposed for
   replacement or included in a runner snapshot.
 - Exclude `id_ecdsa` and `id_dsa` key files from source access.
+- Require host approval before a credential variable other than `OPENAI_API_KEY`
+  is sent to a provider. Use `--credential-env NAME`, or `credential_envs` in the
+  SDK `Grant`. **Action needed** if your `.agentic/config.toml` names another
+  variable; the error message shows the option. The Node adapter passes its
+  `credentialEnv` as this option and needs a CLI that has it. Stored tasks that
+  use the default variable keep their identity.
 
 Pattern recognition stays incomplete; see the [security model](docs/security.md).
 

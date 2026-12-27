@@ -359,6 +359,8 @@ export class Workbench {
         throw new AgenticError("INVALID_ARGUMENT", "Provider invocation requires openai and explicit allowNetwork: true.");
       }
       args.push("--provider", "openai", "--model", textArgument(provider.model, "Model", true), "--allow-network");
+      // The CLI sends a variable other than its default only after an explicit host approval.
+      if (this.credentialEnv !== "OPENAI_API_KEY") args.push("--credential-env", this.credentialEnv);
       if (process.env[this.credentialEnv] !== undefined) env[this.credentialEnv] = process.env[this.credentialEnv];
     }
     // Redact known credentials even if a broken offline CLI accidentally prints one.

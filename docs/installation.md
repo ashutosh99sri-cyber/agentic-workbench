@@ -36,7 +36,7 @@ agentic explain app.py --root /absolute/path/to/disposable-copy \
 ```
 
 The key is held only in this process environment and removed or restored afterward.
-For automation, inject the configured `credential_env` from your secret manager.
+For automation, inject the configured `credential_env` from your secret manager. A name other than `OPENAI_API_KEY` also needs `--credential-env NAME`.
 Never put the key in an argument, TOML, source or chat. `--prompt-key` also supports
 provider-backed `plan`, `run`, `resume`, `execute`, `repair`, and semantic/combined
 `search`; it grants no source write or command approval. Review provider source

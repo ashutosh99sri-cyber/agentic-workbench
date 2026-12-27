@@ -272,6 +272,10 @@ class OpenAIProvider:
         self.policy.check_network("api.openai.com")
         if self.policy.config.provider.name != "openai":
             raise WorkbenchError("CONFIG_ERROR", "The OpenAI adapter requires provider.name=openai")
+        # A host credential resolver is explicit authority; an environment name needs a grant.
+        credential_env = (
+            self.policy.check_credential() if self._credential_resolver is None else None
+        )
         try:
             sdk = importlib.import_module("openai")
             httpx = importlib.import_module("httpx2")
@@ -285,7 +289,7 @@ class OpenAIProvider:
                 key = (
                     self._credential_resolver()
                     if self._credential_resolver is not None
-                    else os.environ.get(self.policy.config.provider.credential_env)
+                    else os.environ.get(credential_env or "")
                 )
             except Exception:
                 raise WorkbenchError("CONFIG_ERROR", "Credential resolver failed") from None

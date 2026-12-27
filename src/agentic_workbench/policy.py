@@ -99,11 +99,15 @@ class WorkspacePolicy:
 
     @property
     def fingerprint(self) -> str:
+        grants = asdict(self.grants)
+        if self.grants.credential_envs == Grant().credential_envs:
+            # Keep the identity of tasks stored before this grant existed.
+            del grants["credential_envs"]
         return canonical_hash(
             {
                 "workspace": self.workspace_id,
                 "config": self.config.fingerprint,
-                "grants": asdict(self.grants),
+                "grants": grants,
             }
         )
 
@@ -270,6 +274,21 @@ class WorkspacePolicy:
     def check_network(self, host: str) -> None:
         if not self.grants.network or host not in self.grants.provider_hosts:
             raise WorkbenchError("POLICY_DENIED", "Provider network access requires a host grant")
+
+    def check_credential(self) -> str:
+        """Name of the credential variable, if the host approved it.
+
+        Project configuration can name any variable of the host process, so a name outside
+        the grant could send an unrelated secret to the provider.
+        """
+        name = self.config.provider.credential_env
+        if name not in self.grants.credential_envs:
+            raise WorkbenchError(
+                "POLICY_DENIED",
+                f"Project configuration selects the credential variable {name}. If you trust "
+                f"this choice, approve it with --credential-env {name} or a host grant",
+            )
+        return name
 
     def prepare_state_dir(self) -> Path:
         self._check_root()
