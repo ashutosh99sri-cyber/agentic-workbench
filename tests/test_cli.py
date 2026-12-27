@@ -60,7 +60,8 @@ def test_prompt_key_is_temporary_and_redacted(
 
     monkeypatch.setattr(cli, "_dispatch", dispatch)
     assert (
-        main(_key_command(tmp_path)) == {"success": 0, "error": 2, "interrupt": 1, "io": 1}[outcome]
+        main([*_key_command(tmp_path), "--credential-env", name])
+        == {"success": 0, "error": 2, "interrupt": 1, "io": 1}[outcome]
     )
     captured = capsys.readouterr()
     envelope = json.loads(captured.out)

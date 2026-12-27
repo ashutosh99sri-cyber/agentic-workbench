@@ -78,7 +78,8 @@ test("protocol fixture: explicit retrieval modes preserve legacy semantic option
     const result = await make({ credentialEnv: "WORKBENCH_TEST_KEY" }).search("rounding", {
       mode: "combined", provider: { provider: "openai", model: "embedding-model", allowNetwork: true },
     });
-    assert.deepEqual(result.argv, ["search", "rounding", "--combined", ...suffix, "--provider", "openai", "--model", "embedding-model", "--allow-network"]);
+    assert.deepEqual(result.argv, ["search", "rounding", "--combined", ...suffix, "--provider", "openai", "--model", "embedding-model", "--allow-network",
+        "--credential-env", "WORKBENCH_TEST_KEY"]);
     assert.equal(result.env.WORKBENCH_TEST_KEY, "[REDACTED]");
   });
 });
@@ -148,6 +149,7 @@ test("protocol fixture: minimal environment and explicit provider-only credentia
     const online = await wb.plan("inspect", { provider: { provider: "openai", model: "test-model", allowNetwork: true } });
     assert.equal(online.env.OPENAI_API_KEY, undefined);
     assert.equal(online.env.WORKBENCH_TEST_KEY, "[REDACTED]");
+    assert.deepEqual(online.argv.slice(-2), ["--credential-env", "WORKBENCH_TEST_KEY"]);
   });
 });
 

@@ -70,6 +70,11 @@ def _parser() -> Parser:
             sub.add_argument("--embedding-model")
             sub.add_argument("--allow-network", action="store_true")
             sub.add_argument(
+                "--credential-env",
+                metavar="NAME",
+                help="Approve and use this environment variable as the provider credential",
+            )
+            sub.add_argument(
                 "--prompt-key",
                 action="store_true",
                 help="Read an OpenAI key without echo for this command only",
@@ -140,6 +145,7 @@ def _parser() -> Parser:
     mcp.add_argument("--provider")
     mcp.add_argument("--model")
     mcp.add_argument("--allow-network", action="store_true")
+    mcp.add_argument("--credential-env", metavar="NAME")
     return parser
 
 
@@ -156,8 +162,15 @@ def _workbench(args: argparse.Namespace, grants: Grant) -> Workbench:
 
         assert node_executable is not None  # the paired argparse paths were checked above
         analyzer = TypeScriptAnalyzer(node_executable, typescript_package)
+    credential_env = getattr(args, "credential_env", None)
+    if credential_env is not None:
+        grants = replace(grants, credential_envs=(credential_env,))
     wb = Workbench(args.root, grants=grants, typescript_analyzer=analyzer)
     try:
+        if credential_env is not None:
+            provider = replace(wb.policy.config.provider, credential_env=credential_env)
+            wb.policy.config = replace(wb.policy.config, provider=provider)
+            wb.policy.redactor = SecretRedactor.from_environment([credential_env])
         if (
             getattr(args, "provider", None)
             or getattr(args, "model", None)
@@ -196,6 +209,7 @@ def _prompt_credential(args: argparse.Namespace) -> tuple[str, str]:
         if model is None:
             raise WorkbenchError("CONFIG_ERROR", "Configure a model before entering a key")
         wb.policy.check_network("api.openai.com")
+        wb.policy.check_credential()
     if any(importlib.util.find_spec(module) is None for module in ("openai", "httpx2")):
         raise WorkbenchError("INTEGRATION_UNAVAILABLE", "Install the openai optional extra first")
     try:
@@ -340,6 +354,9 @@ def main(argv: list[str] | None = None) -> int:
     previous_credential: str | None = None
     try:
         args = _parser().parse_args(argv)
+        if getattr(args, "credential_env", None) is not None:
+            redactor = SecretRedactor.from_environment([args.credential_env])
+            logger = EventLogger(redactor.redact)
         if getattr(args, "prompt_key", False):
             credential_name, key = _prompt_credential(args)
             previous_credential = os.environ.get(credential_name)

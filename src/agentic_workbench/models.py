@@ -150,6 +150,8 @@ class Grant:
     execute: bool = False
     trusted_host: bool = False
     provider_hosts: tuple[str, ...] = ("api.openai.com",)
+    # Environment variables whose value may be sent as a provider credential.
+    credential_envs: tuple[str, ...] = ("OPENAI_API_KEY",)
 
     def __post_init__(self) -> None:
         if any(
@@ -162,6 +164,11 @@ class Grant:
             for host in self.provider_hosts
         ):
             raise WorkbenchError("VALIDATION_ERROR", "Grants require host names, not URLs")
+        if not isinstance(self.credential_envs, tuple) or not all(
+            isinstance(name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", name)
+            for name in self.credential_envs
+        ):
+            raise WorkbenchError("VALIDATION_ERROR", "Grants require environment variable names")
 
 
 @dataclass(frozen=True)
