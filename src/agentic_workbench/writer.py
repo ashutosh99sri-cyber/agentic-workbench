@@ -46,6 +46,13 @@ def _identity(info: os.stat_result) -> list[int]:
     return [info.st_dev, info.st_ino]
 
 
+def _same(policy: WorkspacePolicy, info: os.stat_result, recorded: list[int]) -> bool:
+    """Match a recorded owner; the workspace's own volume may have been renumbered since."""
+    return _identity(info) == recorded or (
+        info.st_ino == recorded[1] and info.st_dev == policy.device
+    )
+
+
 def ensure_parents(
     policy: WorkspacePolicy,
     relative: str,
@@ -98,7 +105,7 @@ def _clean_stage(policy: WorkspacePolicy, record: dict[str, Any]) -> str | None:
         raise WorkbenchError("POLICY_DENIED", "Invalid recorded stage path")
     try:
         with policy.directory(parts[:-1]) as parent:
-            if _identity(os.fstat(parent)) != record["parent_identity"]:
+            if not _same(policy, os.fstat(parent), record["parent_identity"]):
                 return "stage_parent_changed"
             try:
                 info = os.stat(parts[-1], dir_fd=parent, follow_symlinks=False)
@@ -111,17 +118,17 @@ def _clean_stage(policy: WorkspacePolicy, record: dict[str, Any]) -> str | None:
                 not stat.S_ISREG(info.st_mode)
                 or info.st_nlink != 1
                 or info.st_uid != os.geteuid()
-                or _identity(info) != record["identity"]
+                or not _same(policy, info, record["identity"])
             ):
                 return "stage_identity_changed"
             fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
             try:
-                if _identity(os.fstat(fd)) != record["identity"]:
+                if not _same(policy, os.fstat(fd), record["identity"]):
                     return "stage_identity_changed"
                 if hashlib.sha256(policy._read_fd(fd)).hexdigest() not in record["hashes"]:
                     return "stage_content_changed"
                 current = os.stat(parts[-1], dir_fd=parent, follow_symlinks=False)
-                if _identity(current) != record["identity"]:
+                if not _same(policy, current, record["identity"]):
                     return "stage_identity_changed"
                 os.unlink(parts[-1], dir_fd=parent)
                 os.fsync(parent)
@@ -266,7 +273,7 @@ def remove_created_directories(
         parts = policy.parts(record["path"])
         try:
             with policy.directory(parts[:-1]) as parent:
-                if _identity(os.fstat(parent)) != record["parent_identity"]:
+                if not _same(policy, os.fstat(parent), record["parent_identity"]):
                     issues.append(f"directory_parent_changed:{record['path']}")
                     continue
                 try:
@@ -279,7 +286,7 @@ def remove_created_directories(
                     issues.append(f"directory_creation_unknown:{record['path']}")
                 elif (
                     not stat.S_ISDIR(info.st_mode)
-                    or _identity(info) != record["identity"]
+                    or not _same(policy, info, record["identity"])
                     or info.st_uid != os.geteuid()
                 ):
                     issues.append(f"directory_identity_changed:{record['path']}")

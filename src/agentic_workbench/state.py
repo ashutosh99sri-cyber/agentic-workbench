@@ -138,6 +138,7 @@ class StateStore:
             self._connection.execute("PRAGMA journal_mode = WAL")
             self._connection.execute("PRAGMA synchronous = FULL")
             self._migrate()
+            self._adopt_former_workspace_ids()
             self._finalizer = weakref.finalize(self, self._connection.close)
         except (OSError, sqlite3.Error) as error:
             if hasattr(self, "_connection"):
@@ -226,6 +227,41 @@ class StateStore:
                         connection.execute(statement)
                     # Migration numbers are application-owned constants, never external SQL.
                     connection.execute(f"PRAGMA user_version = {number}")
+
+    def _adopt_former_workspace_ids(self) -> None:
+        """Bring this folder's history under its stable ID; never touch another folder's rows."""
+        current = self.policy.workspace_id
+        with self._transaction() as connection:
+            others = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT workspace FROM tasks WHERE workspace != ? "
+                    "UNION SELECT workspace FROM memory WHERE workspace != ? "
+                    "UNION SELECT workspace FROM records WHERE workspace != ?",
+                    (current, current, current),
+                )
+            }
+            if not others:
+                return
+            former = others & self.policy.former_workspace_ids()
+            if not former:
+                return
+            # Newest first: if two IDs saved the same key, the latest value becomes current.
+            newest = connection.execute(
+                "SELECT workspace FROM (SELECT workspace, updated_at FROM tasks "
+                "UNION ALL SELECT workspace, updated_at FROM memory "
+                "UNION ALL SELECT workspace, updated_at FROM records) "
+                "GROUP BY workspace ORDER BY MAX(updated_at) DESC"
+            ).fetchall()
+            for (workspace,) in newest:
+                if workspace in former:
+                    # OR IGNORE leaves a duplicate key under its old ID instead of overwriting.
+                    for statement in (
+                        "UPDATE tasks SET workspace = ? WHERE workspace = ?",
+                        "UPDATE OR IGNORE memory SET workspace = ? WHERE workspace = ?",
+                        "UPDATE OR IGNORE records SET workspace = ? WHERE workspace = ?",
+                    ):
+                        connection.execute(statement, (current, workspace))
 
     def close(self) -> None:
         with self._lock:

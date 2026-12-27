@@ -12,7 +12,7 @@ Human approval is bound to the canonical proposal digest, workspace, base hashes
 
 Before application, take the single-writer workspace lock, verify all expected hashes and create a durable journal of original content/modes and intended results. Use POSIX directory-relative no-follow operations, staged files, fsync and atomic per-file replacement. Recheck parent/target identities before each write. Multi-file application is journaled, not represented as an atomic filesystem transaction.
 
-If an error occurs, restore only files still matching this operation's recorded resulting hash. On process interruption, mark the journal recovery-required; never silently complete or replay a partly applied operation. Recovery/rollback preflights every target, refuses later user edits, and restores/deletes only recorded changes. A new rollback review/digest requires explicit approval. Created directories may be removed only when recorded and empty.
+If an error occurs, restore only files still matching this operation's recorded resulting hash. On process interruption, mark the journal recovery-required; never silently complete or replay a partly applied operation. Recovery/rollback preflights every target, refuses later user edits, and restores/deletes only recorded changes. A new rollback review/digest requires explicit approval and is bound to the journal, current targets and current policy/configuration/skill versions. A settings change after apply does not make the journal ineligible; current policy checks apply to every restored target. Created directories may be removed only when recorded and empty.
 
 ## Structure and style
 
