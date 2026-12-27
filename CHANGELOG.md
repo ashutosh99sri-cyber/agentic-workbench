@@ -15,6 +15,19 @@
 
 Pattern recognition stays incomplete; see the [security model](docs/security.md).
 
+### Fixed
+
+- Keep saved history when the operating system renumbers a volume. The workspace ID now
+  uses the resolved path and inode only; tasks, results and rollbacks saved by 0.1.0 or
+  0.1.1 are brought back when their old ID proves the same path and inode. Paused tasks
+  and unapplied proposals from an old ID must be started or proposed again. Earlier
+  versions do not see history saved under the new ID. See [recovery](docs/recovery.md).
+- Let an applied or interrupted change be rolled back after a configuration or skill
+  edit. The rollback digest is now bound to the current settings, so a rollback digest
+  reviewed before upgrading must be reviewed again.
+- Recognize directories and staged files created by an earlier apply after the
+  workspace volume has been renumbered. A different inode is still never removed.
+
 ## 0.1.1 — prepared 2026-10-17
 
 Patch candidate; registry publication remains a separate authorized action.

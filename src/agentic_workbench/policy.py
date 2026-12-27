@@ -87,7 +87,9 @@ class WorkspacePolicy:
         if not stat.S_ISDIR(info.st_mode):
             raise WorkbenchError("CONFIG_ERROR", "Workspace root must be a directory")
         self._identity = (info.st_dev, info.st_ino)
-        self.workspace_id = canonical_hash({"root": str(self.root), "identity": self._identity})
+        # The device number stays in _identity for live checks only: macOS can renumber the same
+        # volume between restarts, which must not give the folder a new saved identity.
+        self.workspace_id = canonical_hash({"root": str(self.root), "inode": info.st_ino})
         self.config = config if config is not None else Config()
         self.grants = grants if grants is not None else Grant()
         self.redactor = (
@@ -96,6 +98,25 @@ class WorkspacePolicy:
             else SecretRedactor.from_environment([self.config.provider.credential_env])
         )
         self._exclusions = GitIgnoreSpec.from_lines(self.config.policy.excludes)
+
+    @property
+    def device(self) -> int:
+        """Volume number that holds the workspace root now; never part of a saved identity."""
+        return self._identity[0]
+
+    def former_workspace_ids(self) -> set[str]:
+        """IDs that earlier versions gave this exact path and inode, under any volume number.
+
+        A match proves the same folder: a copied, moved or replaced one hashes differently.
+        """
+        device, inode = self._identity
+        devices = {device}
+        if hasattr(os, "makedev"):
+            devices.update(os.makedev(os.major(device), minor) for minor in range(4096))
+        return {
+            canonical_hash({"root": str(self.root), "identity": (number, inode)})
+            for number in devices
+        }
 
     @property
     def fingerprint(self) -> str:

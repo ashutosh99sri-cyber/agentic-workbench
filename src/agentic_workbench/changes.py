@@ -320,11 +320,8 @@ class ChangeWorkflow:
         journal = self.store.load("journal", change_id)
         if journal is None:
             raise WorkbenchError("VALIDATION_ERROR", "Rollback journal is unavailable")
-        if (
-            journal["state"] not in {"applied", "applying", "recovery_required"}
-            or journal["pins"] != self._pins()
-        ):
-            raise WorkbenchError("STALE", "Journal is unavailable or its policy changed")
+        if journal["state"] not in {"applied", "applying", "recovery_required"}:
+            raise WorkbenchError("STALE", "Journal is no longer eligible for rollback")
         targets = []
         for row in journal["edits"]:
             current, _, _ = self._base(row["path"])
@@ -335,7 +332,11 @@ class ChangeWorkflow:
             targets.append(
                 {"path": row["path"], "current_hash": current, "restore_hash": row["base_hash"]}
             )
-        digest = canonical_hash({"journal": journal, "targets": targets, "action": "rollback"})
+        # The journal keeps the settings it was applied under as history. This approval binds the
+        # current ones, and every target is checked against them again before it is restored.
+        digest = canonical_hash(
+            {"journal": journal, "targets": targets, "pins": self._pins(), "action": "rollback"}
+        )
         return {
             "change_id": change_id,
             "digest": digest,
