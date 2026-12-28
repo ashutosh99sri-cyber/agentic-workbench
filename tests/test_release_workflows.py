@@ -65,6 +65,13 @@ def test_every_ci_checkout_uses_the_validated_source() -> None:
         assert "ref: ${{ needs.source.outputs.commit }}" in checkout
 
 
+def test_each_pull_request_commit_is_checked_once_without_exceptions() -> None:
+    triggers = block(CI, "on:")
+    assert block(triggers, "  push:").strip() == "branches: [main]"
+    # No path or branch filter: a skipped run would leave required checks waiting forever.
+    assert block(triggers, "  pull_request:") == ""
+
+
 def test_release_packages_only_after_acceptance_of_the_resolved_commit() -> None:
     acceptance = block(RELEASE, "  acceptance:")
     assert "needs: prepare" in acceptance
