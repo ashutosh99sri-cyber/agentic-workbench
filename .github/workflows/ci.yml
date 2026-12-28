@@ -1,6 +1,9 @@
 name: CI
 on:
+  # A pull request runs every job already; a second run for the same commit only doubles the
+  # macOS queue and leaves duplicate results behind.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
