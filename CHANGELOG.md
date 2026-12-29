@@ -15,6 +15,9 @@
 - Skip a folder, and report it, when its `.gitignore` cannot be read. Before, the
   files it should have hidden were scanned. Rules that are not UTF-8 now apply, and
   so do rules in a `.gitignore` that the configuration excludes from source.
+- Change reviews show hidden characters as `<U+XXXX>`, break lines only at a
+  newline, mark a missing final newline and list empty files. The new `notices`
+  field summarizes these.
 
 Pattern recognition stays incomplete; see the [security model](docs/security.md).
 

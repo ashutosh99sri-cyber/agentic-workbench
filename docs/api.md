@@ -43,7 +43,7 @@ with Workbench("/absolute/path/to/application", grants=Grant(write=True)) as wb:
         print(wb.review(proposal_id)["diff"])
 ```
 
-`apply` defaults `dry_run=True`. To supply host approval use its explicit `approval` digest or a host callback `approve(review)` and `dry_run=False`. The callback is trusted application code and must make a real approval decision; never expose it to a model. Test execution needs `Grant(execute=True)` plus `Grant(trusted_host=True)` for the host backend. No method commits/pushes target Git changes.
+`apply` defaults `dry_run=True`. To supply host approval use its explicit `approval` digest or a host callback `approve(review)` and `dry_run=False`. The review's `notices` list what a diff alone could hide, such as invisible characters and empty files; show them with the diff. The callback is trusted application code and must make a real approval decision; never expose it to a model. Test execution needs `Grant(execute=True)` plus `Grant(trusted_host=True)` for the host backend. No method commits/pushes target Git changes.
 
 Custom providers implement `Provider.analyze` and optional `EmbeddingProvider.embed`, with injected executor/budget/intent protocols in `providers.py`. They are explicit trusted SDK extensions. They own transport security and must preserve usage, intent, structured-output and tool boundaries. No repository-controlled plugin autodiscovery exists.
 # Harness APIs
