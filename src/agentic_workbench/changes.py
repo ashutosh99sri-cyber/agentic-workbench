@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import difflib
+import io
 import os
 import stat
+import unicodedata
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -20,6 +22,63 @@ from .writer import (
     replace_source,
     writer_lock,
 )
+
+
+def _hidden(char: str) -> bool:
+    """Control, direction-changing, zero-width and look-alike blank characters."""
+    category = unicodedata.category(char)
+    return (
+        (category[0] == "C" and char not in "\n\t")
+        or category in {"Zl", "Zp"}
+        or (category == "Zs" and char != " ")
+        # The rest of Unicode's Default_Ignorable_Code_Point set, plus the blank Braille cell.
+        or char in "\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"
+        or "\u180b" <= char <= "\u180f"
+        or "\ufe00" <= char <= "\ufe0f"
+        or "\U000e0100" <= char <= "\U000e01ef"
+    )
+
+
+def _visible(text: str) -> tuple[str, int]:
+    """Show hidden characters as <U+XXXX>, so a reviewer sees what they approve."""
+    parts, count = [], 0
+    for index, char in enumerate(text):
+        # The carriage return of a CRLF line ending hides nothing.
+        if _hidden(char) and not (char == "\r" and text[index + 1 : index + 2] == "\n"):
+            char, count = f"<U+{ord(char):04X}>", count + 1
+        parts.append(char)
+    return "".join(parts), count
+
+
+def _diff(path: str, before: str | None, after: str | None) -> tuple[str, list[str]]:
+    """A unified diff that hides nothing, and notices for what a diff alone would miss.
+
+    Lines end only at a newline: splitlines() would also break at a carriage return.
+    """
+    lines = list(
+        difflib.unified_diff(
+            list(io.StringIO(before or "", newline="\n")),
+            list(io.StringIO(after or "", newline="\n")),
+            fromfile=f"a/{path}",
+            tofile=f"b/{path}",
+        )
+    )
+    notices = []
+    if not lines and before is None:
+        lines = ["--- /dev/null\n", f"+++ b/{path}\n"]
+        notices.append("creates an empty file")
+    elif not lines and after is None:
+        lines = [f"--- a/{path}\n", "+++ /dev/null\n"]
+        notices.append("deletes an empty file")
+    text, hidden = _visible(
+        "".join(
+            line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n"
+            for line in lines
+        )
+    )
+    if hidden:
+        notices.append(f"has {hidden} hidden character(s), shown as <U+XXXX>")
+    return text, [f"{_visible(path)[0]}: {notice}" for notice in notices]
 
 
 class ChangeWorkflow:
@@ -150,20 +209,16 @@ class ChangeWorkflow:
         if canonical_hash(proposal) != saved["digest"] or proposal["pins"] != self._pins():
             raise WorkbenchError("STALE", "Proposal content, configuration or skills changed")
         diff: list[str] = []
+        notices: list[str] = []
         metadata = []
         for edit in proposal["edits"]:
             base, text, _ = self._base(edit["path"])
             if base != edit["base_hash"]:
                 raise WorkbenchError("STALE", "Proposal source changed")
             after = edit["content"] or ""
-            diff.extend(
-                difflib.unified_diff(
-                    (text or "").splitlines(keepends=True),
-                    after.splitlines(keepends=True),
-                    fromfile=f"a/{edit['path']}",
-                    tofile=f"b/{edit['path']}",
-                )
-            )
+            changed, noticed = _diff(edit["path"], text, edit["content"])
+            diff.append(changed)
+            notices.extend(noticed)
             metadata.append(
                 {
                     "path": edit["path"],
@@ -178,6 +233,7 @@ class ChangeWorkflow:
             "rationale": proposal["rationale"],
             "edits": metadata,
             "diff": "".join(diff),
+            "notices": notices,
             "dry_run": True,
         }
 

@@ -210,7 +210,13 @@ class WorkspacePolicy:
         return b"".join(chunks)
 
     def read_bytes(self, relative: str) -> bytes:
-        parts = self.check_source(relative)
+        return self._read_parts(self.check_source(relative))
+
+    def read_ignore_rules(self, folder: Sequence[str]) -> bytes:
+        """Read a folder's .gitignore even when it is excluded as source: its rules still hold."""
+        return self._read_parts(self.parts("/".join((*folder, ".gitignore"))))
+
+    def _read_parts(self, parts: tuple[str, ...]) -> bytes:
         try:
             if os.name == "posix":
                 with self.directory(parts[:-1]) as parent:

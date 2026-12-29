@@ -410,6 +410,7 @@ def collect_workspace(policy: WorkspacePolicy) -> RepositoryIndex:
                 "parse_errors",
                 "limit_reached",
                 "bytes",
+                "unreadable_ignores",
             ],
             0,
         )
@@ -425,12 +426,18 @@ def collect_workspace(policy: WorkspacePolicy) -> RepositoryIndex:
         if index.coverage["limit_reached"]:
             return
         relative = "/".join(parts)
-        ignore_path = f"{relative}/.gitignore" if relative else ".gitignore"
         try:
-            ignore = policy.read_source(ignore_path)
-            rules = [*rules, (relative, GitIgnoreSpec.from_lines(ignore.text.splitlines()))]
-        except WorkbenchError:
-            pass
+            data = policy.read_ignore_rules(parts)
+            if b"\0" in data:
+                raise WorkbenchError("POLICY_DENIED", "Ignore file is not text")
+            # Git reads rules as bytes; undecodable ones match undecodable file names.
+            lines = data.decode("utf-8-sig", "surrogateescape").splitlines()
+            rules = [*rules, (relative, GitIgnoreSpec.from_lines(lines))]
+        except (WorkbenchError, ValueError) as error:
+            if not isinstance(error.__cause__, FileNotFoundError):
+                # Without its rules this folder could expose files meant to stay private.
+                index.coverage["unreadable_ignores"] += 1
+                return
         truncated = False
         try:
             if os.name == "posix":
