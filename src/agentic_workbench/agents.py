@@ -380,6 +380,11 @@ class AgentRuntime:
         findings: list[Finding] = []
         recommendations: list[str] = []
         limitations = ["Static analysis; runtime, visual QA and exploit validation are unverified."]
+        if index.coverage["unreadable_ignores"]:
+            limitations.append(
+                f"Skipped {index.coverage['unreadable_ignores']} folders and everything in them "
+                "because their .gitignore could not be read."
+            )
         if role == "discovery":
             summary = (
                 f"Scanned {len(index.files)} text files ({index.coverage['bytes']} bytes). "
